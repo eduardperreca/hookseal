@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- Standard Webhooks endpoint verification: `challenge_response`, `verify_challenge_response` and `generate_challenge` in `standard` and `asymmetric`, tested against the examples in the spec.
+
 ## 0.4.0
 
 - New senders: Twilio (form and JSON requests, SharedKey HMAC-SHA256), HubSpot signature v3, Square.

@@ -23,7 +23,7 @@ gleam add hookseal
 Until the package is on Hex, add it from git in `gleam.toml`:
 
 ```toml
-hookseal = { git = "https://github.com/eduardperreca/hookseal", ref = "v0.4.0" }
+hookseal = { git = "https://github.com/eduardperreca/hookseal", ref = "v0.5.0" }
 ```
 
 ## Supported senders
@@ -100,6 +100,30 @@ asymmetric.verify([public_key], endpoint_id: "ep_7Hd2", headers:, body:)
 ```
 
 To rotate keys, call `asymmetric.sign` with the old and the new key, put both results in `webhook-signature` separated by a space, and have customers trust both public keys until the switch is done.
+
+### Endpoint verification
+
+The [endpoint verification extension](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/extensions/endpoint-verification.md) lets you check that a customer's endpoint is theirs and holds the right key before you deliver to it. Send a signed `POST` with a `webhook-challenge` header, then check the reply:
+
+```gleam
+let challenge = standard.generate_challenge()
+// ... POST to the endpoint with `webhook-challenge: <challenge>` ...
+standard.verify_challenge_response(secret, challenge, response_header)
+```
+
+On the receiving side, answer challenges before verifying anything:
+
+```gleam
+case list.key_find(req.headers, "webhook-challenge") {
+  Ok(challenge) -> {
+    let assert Ok(value) = standard.challenge_response(secret, challenge)
+    wisp.response(204) |> wisp.set_header("webhook-challenge-response", value)
+  }
+  Error(_) -> handle_webhook(req)
+}
+```
+
+`asymmetric` has the same three functions, keyed by the public key and endpoint id.
 
 ## Testing your handler
 
