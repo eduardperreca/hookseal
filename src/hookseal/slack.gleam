@@ -26,7 +26,7 @@ pub fn verify_at(
   let ts_name = "x-slack-request-timestamp"
   use ts <- result.try(hookseal.header(headers, ts_name))
   use sig <- result.try(hookseal.header(headers, "x-slack-signature"))
-  use ts <- result.try(hookseal.timestamp(ts, ts_name, now))
+  use ts <- result.try(hookseal.timestamp(ts, ts_name, now, 300))
   hookseal.any_match(sign(secret, ts, body), [sig], body)
 }
 

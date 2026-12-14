@@ -50,7 +50,7 @@ pub fn verify_at(
       }
     })
     |> list.any(fn(sig) {
-      list.any(keys, fn(key) { ed25519_verify(key, digest, sig) })
+      list.any(keys, fn(key) { hookseal.ed25519_verify(key, digest, sig) })
     })
   case valid {
     True -> Ok(body)
@@ -67,7 +67,8 @@ pub fn sign(
   body body: BitArray,
 ) -> Result(String, Error) {
   use seed <- result.try(decode(secret_key, "whsk_"))
-  let sig = ed25519_sign(seed, digest(endpoint_id, id, timestamp, body))
+  let sig =
+    hookseal.ed25519_sign(seed, digest(endpoint_id, id, timestamp, body))
   Ok("v2a," <> bit_array.base64_encode(sig, True))
 }
 
@@ -93,14 +94,16 @@ pub fn generate_key_pair() -> #(String, String) {
   let seed = crypto.strong_random_bytes(32)
   #(
     "whsk_" <> bit_array.base64_encode(seed, True),
-    "whpk_" <> bit_array.base64_encode(ed25519_public_key(seed), True),
+    "whpk_" <> bit_array.base64_encode(hookseal.ed25519_public_key(seed), True),
   )
 }
 
 /// The public key for a secret key.
 pub fn public_key(secret_key secret_key: String) -> Result(String, Error) {
   use seed <- result.try(decode(secret_key, "whsk_"))
-  Ok("whpk_" <> bit_array.base64_encode(ed25519_public_key(seed), True))
+  Ok(
+    "whpk_" <> bit_array.base64_encode(hookseal.ed25519_public_key(seed), True),
+  )
 }
 
 fn digest(
@@ -124,19 +127,3 @@ fn decode(key: String, prefix: String) -> Result(BitArray, Error) {
     _ -> Error(hookseal.InvalidSecret)
   }
 }
-
-@external(erlang, "hookseal_ffi", "ed25519_sign")
-@external(javascript, "../../hookseal_ffi.mjs", "ed25519_sign")
-fn ed25519_sign(seed: BitArray, message: BitArray) -> BitArray
-
-@external(erlang, "hookseal_ffi", "ed25519_verify")
-@external(javascript, "../../hookseal_ffi.mjs", "ed25519_verify")
-fn ed25519_verify(
-  public_key: BitArray,
-  message: BitArray,
-  sig: BitArray,
-) -> Bool
-
-@external(erlang, "hookseal_ffi", "ed25519_public_key")
-@external(javascript, "../../hookseal_ffi.mjs", "ed25519_public_key")
-fn ed25519_public_key(seed: BitArray) -> BitArray

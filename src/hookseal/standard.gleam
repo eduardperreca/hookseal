@@ -1,6 +1,10 @@
 //// [Standard Webhooks](https://www.standardwebhooks.com): HMAC-SHA256 over
 //// `{id}.{timestamp}.{body}`, sent in the `webhook-id`, `webhook-timestamp`
 //// and `webhook-signature` headers. Secrets look like `whsec_<base64>`.
+////
+//// Svix and the services that send through it (Resend, Clerk, ...) use the
+//// same scheme with `svix-id`, `svix-timestamp` and `svix-signature`; both
+//// sets of headers are accepted.
 
 import gleam/bit_array
 import gleam/crypto
@@ -38,16 +42,21 @@ pub fn verify_at(
 }
 
 /// Read the three headers and check the timestamp. Returns the id, the
-/// timestamp and the space-separated `version,signature` entries.
+/// timestamp and the space-separated `version,signature` entries. Reads the
+/// `svix-` headers when `svix-id` is present, `webhook-` otherwise.
 @internal
 pub fn parse(
   headers: List(#(String, String)),
   now: Int,
 ) -> Result(#(String, Int, List(String)), Error) {
-  use id <- result.try(hookseal.header(headers, "webhook-id"))
-  use ts <- result.try(hookseal.header(headers, "webhook-timestamp"))
-  use sigs <- result.try(hookseal.header(headers, "webhook-signature"))
-  use ts <- result.try(hookseal.timestamp(ts, "webhook-timestamp", now))
+  let prefix = case hookseal.header(headers, "svix-id") {
+    Ok(_) -> "svix-"
+    Error(_) -> "webhook-"
+  }
+  use id <- result.try(hookseal.header(headers, prefix <> "id"))
+  use ts <- result.try(hookseal.header(headers, prefix <> "timestamp"))
+  use sigs <- result.try(hookseal.header(headers, prefix <> "signature"))
+  use ts <- result.try(hookseal.timestamp(ts, prefix <> "timestamp", now, 300))
   Ok(#(id, ts, string.split(sigs, " ")))
 }
 

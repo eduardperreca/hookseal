@@ -29,15 +29,12 @@ pub type Error {
   MalformedHeader(name: String)
   /// The secret or key is not in the format the sender uses.
   InvalidSecret
-  /// The timestamp is more than 5 minutes away from now: a replay or a
-  /// wrong clock.
+  /// The timestamp is outside the sender's replay window (5 minutes for
+  /// most): a replay or a wrong clock.
   TimestampOutOfRange
   /// None of the signatures in the request match the body.
   NoMatchingSignature
 }
-
-/// Seconds a signed timestamp may differ from now, in either direction.
-const tolerance = 300
 
 @internal
 pub fn header(
@@ -53,8 +50,15 @@ pub fn header(
   |> map_error(MissingHeader(name))
 }
 
+/// Parse a Unix-seconds header and check it is within `tolerance` seconds of
+/// `now`, in either direction.
 @internal
-pub fn timestamp(value: String, name: String, now: Int) -> Result(Int, Error) {
+pub fn timestamp(
+  value: String,
+  name: String,
+  now: Int,
+  tolerance: Int,
+) -> Result(Int, Error) {
   case int.parse(value) {
     Error(_) -> Error(MalformedHeader(name))
     Ok(ts) ->
@@ -97,6 +101,43 @@ pub fn any_match(
     False -> Error(NoMatchingSignature)
   }
 }
+
+/// Split `a=1,b=2` style header values into pairs.
+@internal
+pub fn pairs(value: String, separator: String) -> List(#(String, String)) {
+  string.split(value, separator)
+  |> list.filter_map(fn(p) { string.split_once(string.trim(p), "=") })
+}
+
+/// Every value for `key` in `pairs`.
+@internal
+pub fn values(pairs: List(#(String, String)), key: String) -> List(String) {
+  list.filter_map(pairs, fn(p) {
+    case p.0 == key {
+      True -> Ok(p.1)
+      False -> Error(Nil)
+    }
+  })
+}
+
+@external(erlang, "hookseal_ffi", "ed25519_sign")
+@external(javascript, "./hookseal_ffi.mjs", "ed25519_sign")
+@internal
+pub fn ed25519_sign(seed: BitArray, message: BitArray) -> BitArray
+
+@external(erlang, "hookseal_ffi", "ed25519_verify")
+@external(javascript, "./hookseal_ffi.mjs", "ed25519_verify")
+@internal
+pub fn ed25519_verify(
+  public_key: BitArray,
+  message: BitArray,
+  signature: BitArray,
+) -> Bool
+
+@external(erlang, "hookseal_ffi", "ed25519_public_key")
+@external(javascript, "./hookseal_ffi.mjs", "ed25519_public_key")
+@internal
+pub fn ed25519_public_key(seed: BitArray) -> BitArray
 
 fn map_error(result: Result(a, Nil), error: Error) -> Result(a, Error) {
   case result {

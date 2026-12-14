@@ -6,7 +6,6 @@ import gleam/bit_array
 import gleam/int
 import gleam/list
 import gleam/result
-import gleam/string
 import hookseal.{type Error}
 
 const name = "stripe-signature"
@@ -28,22 +27,17 @@ pub fn verify_at(
   now now: Int,
 ) -> Result(BitArray, Error) {
   use value <- result.try(hookseal.header(headers, name))
-  let pairs =
-    string.split(value, ",")
-    |> list.filter_map(string.split_once(_, "="))
+  let pairs = hookseal.pairs(value, ",")
   use ts <- result.try(
     list.key_find(pairs, "t")
     |> result.replace_error(hookseal.MalformedHeader(name)),
   )
-  use ts <- result.try(hookseal.timestamp(ts, name, now))
-  let sigs =
-    list.filter_map(pairs, fn(p) {
-      case p {
-        #("v1", sig) -> Ok(sig)
-        _ -> Error(Nil)
-      }
-    })
-  hookseal.any_match(signature(secret, ts, body), sigs, body)
+  use ts <- result.try(hookseal.timestamp(ts, name, now, 300))
+  hookseal.any_match(
+    signature(secret, ts, body),
+    hookseal.values(pairs, "v1"),
+    body,
+  )
 }
 
 /// The `Stripe-Signature` header value for `body`, to test your handler.
