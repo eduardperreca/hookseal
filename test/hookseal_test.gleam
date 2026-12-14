@@ -1,8 +1,10 @@
 import gleeunit
 import hookseal
 import hookseal/github
+import hookseal/shopify
 import hookseal/slack
 import hookseal/standard
+import hookseal/standard/asymmetric
 import hookseal/stripe
 
 pub fn main() -> Nil {
@@ -109,4 +111,82 @@ pub fn slack_test() {
       1_531_430_000,
     )
     == Error(hookseal.TimestampOutOfRange)
+}
+
+pub fn shopify_test() {
+  let body = <<"{\"id\":1}":utf8>>
+  let sig = "1GxccvotnkOedTjSm8S0m/VA3yAUKshyqT52ccNYHj4="
+  let headers = [#("X-Shopify-Hmac-Sha256", sig)]
+  assert shopify.sign("shpss_test", body) == sig
+  assert shopify.verify("shpss_test", headers, body) == Ok(body)
+  assert shopify.verify("shpss_other", headers, body)
+    == Error(hookseal.NoMatchingSignature)
+}
+
+// Vector from the Standard Webhooks spec.
+pub fn asymmetric_test() {
+  let secret_key = "whsk_4uKPjji/dhB8w6GW3YYDnIMYvXcdHrvH6lidTr4Z+EY="
+  let public_key = "whpk_uWKK13PfwqyOgrqT0OrWKcS2uVD7e89+oUKnkoPjx7w="
+  let endpoint = "ep_2fVZdC8Kx9TR4ZoCqHWt3NnLgRb"
+  let id = "msg_2KWPBgLlAfxdpx2AI54pPJ85f4W"
+  let body = <<
+    "{\"type\":\"contact.created\",\"timestamp\":\"2022-11-03T20:26:10.344522Z\",\"data\":{\"id\":\"1f81eb52-5198-4599-803e-771906343485\"}}":utf8,
+  >>
+  let sig =
+    "v2a,kG9XaxZjAEpKB8KeQQb5G1Xp73YH5Rf5gxoWe7cg1kYMiyspdtZXe9w+dAwKeOurAwxfqmlOG/QR4m9s37DzAg=="
+
+  assert asymmetric.public_key(secret_key) == Ok(public_key)
+  assert asymmetric.sign(secret_key, endpoint, id, 1_674_087_231, body)
+    == Ok(sig)
+
+  let headers = [
+    #("webhook-id", id),
+    #("webhook-timestamp", "1674087231"),
+    #(
+      "webhook-signature",
+      "v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4= " <> sig,
+    ),
+  ]
+  let #(_, other_key) = asymmetric.generate_key_pair()
+  // Any trusted key may match (rotation).
+  assert asymmetric.verify_at(
+      [other_key, public_key],
+      endpoint,
+      headers,
+      body,
+      1_674_087_231,
+    )
+    == Ok(body)
+  // Signed for another endpoint.
+  assert asymmetric.verify_at(
+      [public_key],
+      "ep_other",
+      headers,
+      body,
+      1_674_087_231,
+    )
+    == Error(hookseal.NoMatchingSignature)
+  assert asymmetric.verify_at(
+      [other_key],
+      endpoint,
+      headers,
+      body,
+      1_674_087_231,
+    )
+    == Error(hookseal.NoMatchingSignature)
+  assert asymmetric.verify_at(
+      ["whpk_short"],
+      endpoint,
+      headers,
+      body,
+      1_674_087_231,
+    )
+    == Error(hookseal.InvalidSecret)
+}
+
+pub fn asymmetric_roundtrip_test() {
+  let #(secret_key, public_key) = asymmetric.generate_key_pair()
+  let body = <<"hello":utf8>>
+  let assert Ok(headers) = asymmetric.headers(secret_key, "ep_1", "msg_1", body)
+  assert asymmetric.verify([public_key], "ep_1", headers, body) == Ok(body)
 }
