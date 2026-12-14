@@ -1,0 +1,90 @@
+//// [Standard Webhooks](https://www.standardwebhooks.com): HMAC-SHA256 over
+//// `{id}.{timestamp}.{body}`, sent in the `webhook-id`, `webhook-timestamp`
+//// and `webhook-signature` headers. Secrets look like `whsec_<base64>`.
+
+import gleam/bit_array
+import gleam/crypto
+import gleam/int
+import gleam/list
+import gleam/result
+import gleam/string
+import hookseal.{type Error}
+
+/// Verify a request against the current time. Returns the body.
+///
+/// ```gleam
+/// use body <- result.try(standard.verify(secret, req.headers, body))
+/// ```
+pub fn verify(
+  secret secret: String,
+  headers headers: List(#(String, String)),
+  body body: BitArray,
+) -> Result(BitArray, Error) {
+  verify_at(secret, headers, body, hookseal.now())
+}
+
+/// Like `verify`, with `now` in Unix seconds.
+pub fn verify_at(
+  secret secret: String,
+  headers headers: List(#(String, String)),
+  body body: BitArray,
+  now now: Int,
+) -> Result(BitArray, Error) {
+  use id <- result.try(hookseal.header(headers, "webhook-id"))
+  use ts <- result.try(hookseal.header(headers, "webhook-timestamp"))
+  use sigs <- result.try(hookseal.header(headers, "webhook-signature"))
+  use ts <- result.try(hookseal.timestamp(ts, "webhook-timestamp", now))
+  use expected <- result.try(sign(secret, id, ts, body))
+  // The header holds space-separated `version,signature` pairs. Other
+  // versions (such as `v1a`, asymmetric) are skipped, not rejected.
+  string.split(sigs, " ")
+  |> list.filter(string.starts_with(_, "v1,"))
+  |> hookseal.any_match(expected, _, body)
+}
+
+/// Sign a message. Returns the value for the `webhook-signature` header,
+/// such as `v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=`.
+pub fn sign(
+  secret secret: String,
+  id id: String,
+  timestamp timestamp: Int,
+  body body: BitArray,
+) -> Result(String, Error) {
+  use key <- result.try(decode_secret(secret))
+  let data = <<id:utf8, ".":utf8, int.to_string(timestamp):utf8, ".":utf8>>
+  let mac = hookseal.hmac(key, bit_array.append(data, body))
+  Ok("v1," <> bit_array.base64_encode(mac, True))
+}
+
+/// The three headers to send with a webhook, signed now.
+///
+/// ```gleam
+/// let assert Ok(headers) = standard.headers(secret, "msg_123", body)
+/// ```
+pub fn headers(
+  secret secret: String,
+  id id: String,
+  body body: BitArray,
+) -> Result(List(#(String, String)), Error) {
+  let now = hookseal.now()
+  use sig <- result.try(sign(secret, id, now, body))
+  Ok([
+    #("webhook-id", id),
+    #("webhook-timestamp", int.to_string(now)),
+    #("webhook-signature", sig),
+  ])
+}
+
+/// A new random secret (24 bytes), such as `whsec_C2FVsBQIhrscChlQIMV+b5sSYspob7oD`.
+/// Give one to each customer that receives your webhooks.
+pub fn generate_secret() -> String {
+  "whsec_" <> bit_array.base64_encode(crypto.strong_random_bytes(24), True)
+}
+
+fn decode_secret(secret: String) -> Result(BitArray, Error) {
+  let raw = case secret {
+    "whsec_" <> rest -> rest
+    _ -> secret
+  }
+  bit_array.base64_decode(raw) |> result.replace_error(hookseal.InvalidSecret)
+}
