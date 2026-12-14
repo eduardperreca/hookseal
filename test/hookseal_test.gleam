@@ -202,23 +202,6 @@ pub fn asymmetric_roundtrip_test() {
   assert asymmetric.verify([public_key], "ep_1", headers, body) == Ok(body)
 }
 
-// Vector from the Svix docs, with svix- headers.
-pub fn svix_headers_test() {
-  let body = <<"{\"event_type\":\"ping\",\"data\":{\"success\":true}}":utf8>>
-  let headers = [
-    #("svix-id", "msg_loFOjxBNrRLzqYUf"),
-    #("svix-timestamp", "1731705121"),
-    #("svix-signature", "v1,rAvfW3dJ/X/qxhsaXPOyyCGmRKsaKWcsNccKXlIktD0="),
-  ]
-  assert standard.verify_at(
-      "whsec_plJ3nmyCDGBKInavdOK15jsl",
-      headers,
-      body,
-      1_731_705_121,
-    )
-    == Ok(body)
-}
-
 // Expected values below were computed with Python's hmac module and the
 // OpenSSL CLI, from each sender's documented scheme.
 

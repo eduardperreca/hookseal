@@ -11,7 +11,7 @@ import hookseal/stripe
 pub fn handle(req: Request(BitArray)) {
   case stripe.verify(secret, req.headers, req.body) {
     Ok(body) -> process(body)
-    Error(_) -> response.new(400)
+    Error(_) -> response.new(401)
   }
 }
 ```
@@ -46,6 +46,8 @@ hookseal = { git = "https://github.com/eduardperreca/hookseal", ref = "v0.5.0" }
 | Twilio | `hookseal/twilio` | none, no timestamp sent |
 | HubSpot (signature v3) | `hookseal/hubspot` | 5 min |
 | Square | `hookseal/square` | none, no timestamp sent |
+
+For Zoom's endpoint URL validation, `zoom.validation_token(secret, plain_token)` gives the `encryptedToken`.
 
 `standard` reads both the `webhook-` headers of the spec and the `svix-` headers that Svix-based senders use.
 
@@ -123,7 +125,7 @@ case list.key_find(req.headers, "webhook-challenge") {
 }
 ```
 
-`asymmetric` has the same three functions, keyed by the public key and endpoint id.
+`asymmetric` has `challenge_response` and `verify_challenge_response` too, keyed by the public key and endpoint id.
 
 ## Testing your handler
 
@@ -134,8 +136,6 @@ let header = stripe.sign(secret, timestamp: 1_700_000_000, body:)
 ```
 
 For senders with a replay window, `verify_at` takes the current time as an argument, so you can test the timestamp check too.
-
-Zoom also needs a response to its endpoint URL validation: `zoom.validation_token(secret, plain_token)` gives the `encryptedToken`.
 
 ## Errors
 
