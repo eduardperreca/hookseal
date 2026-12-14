@@ -1,11 +1,18 @@
 import gleeunit
 import hookseal
+import hookseal/calendly
+import hookseal/discord
 import hookseal/github
+import hookseal/gitlab
+import hookseal/linear
+import hookseal/paddle
 import hookseal/shopify
 import hookseal/slack
 import hookseal/standard
 import hookseal/standard/asymmetric
 import hookseal/stripe
+import hookseal/typeform
+import hookseal/zoom
 
 pub fn main() -> Nil {
   gleeunit.main()
@@ -206,4 +213,86 @@ pub fn svix_headers_test() {
       1_731_705_121,
     )
     == Ok(body)
+}
+
+// Expected values below were computed with Python's hmac module and the
+// OpenSSL CLI, from each sender's documented scheme.
+
+pub fn paddle_test() {
+  let body = <<"{\"event_id\":\"evt_1\"}":utf8>>
+  let sig =
+    "ts=1671552777;h1=9a62cc502557c2fe7a0d0a6a9d5bd0ae459e6c77d367478d8e845c6450c71b9d"
+  assert paddle.sign("pdl_ntfset_test", 1_671_552_777, body) == sig
+  let headers = [#("Paddle-Signature", "ts=1671552777;h1=old;" <> sig)]
+  assert paddle.verify_at("pdl_ntfset_test", headers, body, 1_671_552_780)
+    == Ok(body)
+  assert paddle.verify_at("pdl_ntfset_test", headers, body, 1_671_552_790)
+    == Error(hookseal.TimestampOutOfRange)
+}
+
+pub fn calendly_test() {
+  let body = <<"{\"event\":\"invitee.created\"}":utf8>>
+  let sig =
+    "t=1700000000,v1=79090e41d3aafb2ee4f4e62ea85ac5583129967f2ecfcbd4ed90ac62da5f9bd5"
+  assert calendly.sign("cal_key", 1_700_000_000, body) == sig
+  let headers = [#("calendly-webhook-signature", sig)]
+  assert calendly.verify_at("cal_key", headers, body, 1_700_000_100) == Ok(body)
+  assert calendly.verify_at("cal_key", headers, body, 1_700_000_200)
+    == Error(hookseal.TimestampOutOfRange)
+}
+
+pub fn discord_test() {
+  let public_key =
+    "b57a1979e1f163f97c918c6b4ec1be9ccfa96d3f8e2b17b0a1756630027d475e"
+  let body = <<"{\"type\":1}":utf8>>
+  let sig =
+    "a097f351ebe257bf34a512c11939e4534edf2cc9c75d2fab203f28902e78f387e8ee76f23dd066271243599f7cacc188e7515f0b8c561a9b8e1160ec73cf0b0d"
+  let headers = [
+    #("x-signature-ed25519", sig),
+    #("x-signature-timestamp", "1700000000"),
+  ]
+  assert discord.verify(public_key, headers, body) == Ok(body)
+  assert discord.verify(public_key, headers, <<"{\"type\":2}":utf8>>)
+    == Error(hookseal.NoMatchingSignature)
+  let bad = [#("x-signature-ed25519", "zz"), #("x-signature-timestamp", "1")]
+  assert discord.verify(public_key, bad, body)
+    == Error(hookseal.NoMatchingSignature)
+  assert discord.verify("abc", headers, body) == Error(hookseal.InvalidSecret)
+}
+
+pub fn linear_test() {
+  let body = <<"{\"action\":\"create\"}":utf8>>
+  let sig = "ef286fd80de4d6809d25be74649b6f80b4c3f991d4256dd89f1595d21b3ca413"
+  assert linear.sign("lin_wh_test", body) == sig
+  assert linear.verify("lin_wh_test", [#("linear-signature", sig)], body)
+    == Ok(body)
+}
+
+pub fn typeform_test() {
+  let body = <<"{\"form_response\":{}}":utf8>>
+  let sig = "sha256=fXCRE7sqrD1oMoMFkhFNE8/dsThUfuln5o4HOcXTZrs="
+  assert typeform.sign("tf_secret", body) == sig
+  assert typeform.verify("tf_secret", [#("Typeform-Signature", sig)], body)
+    == Ok(body)
+}
+
+pub fn gitlab_test() {
+  let headers = [#("X-Gitlab-Token", "glt_secret")]
+  assert gitlab.verify("glt_secret", headers, <<>>) == Ok(<<>>)
+  assert gitlab.verify("glt_other", headers, <<>>)
+    == Error(hookseal.NoMatchingSignature)
+}
+
+pub fn zoom_test() {
+  let body = <<"{\"event\":\"meeting.started\"}":utf8>>
+  let sig =
+    "v0=c3953ac754660851d09791f1ee937fa7f907f6854934afbf4b4ee3c1d075d0ed"
+  assert zoom.sign("zoom_secret", 1_658_940_994, body) == sig
+  let headers = [
+    #("x-zm-request-timestamp", "1658940994"),
+    #("x-zm-signature", sig),
+  ]
+  assert zoom.verify("zoom_secret", headers, body) == Ok(body)
+  assert zoom.validation_token("zoom_secret", "qgg8vlvZRS6UYooatFL8Aw")
+    == "46a324cfb7c2ec760e4cd561586a53aadb6fc7561eb8d626d6ee1b71d808b3c0"
 }
