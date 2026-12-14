@@ -5,9 +5,12 @@
 //// - `hookseal/standard`: the [Standard Webhooks](https://www.standardwebhooks.com)
 ////   spec (Svix, Resend, Clerk, Supabase, ...). Also use it to sign the
 ////   webhooks your own service sends.
+//// - `hookseal/standard/asymmetric`: the same spec with Ed25519 (`v2a`)
+////   signatures.
 //// - `hookseal/stripe`
 //// - `hookseal/github`
 //// - `hookseal/slack`
+//// - `hookseal/shopify`
 ////
 //// Every `verify` takes the secret, the request headers and the raw body, and
 //// returns the body when the signature is valid.
@@ -24,7 +27,7 @@ pub type Error {
   MissingHeader(name: String)
   /// A header is there but cannot be parsed.
   MalformedHeader(name: String)
-  /// The secret is not in the format the sender uses.
+  /// The secret or key is not in the format the sender uses.
   InvalidSecret
   /// The timestamp is more than 5 minutes away from now: a replay or a
   /// wrong clock.

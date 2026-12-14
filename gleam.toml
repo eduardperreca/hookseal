@@ -1,6 +1,6 @@
 name = "hookseal"
-version = "0.1.0"
-description = "Verify and sign webhooks: Standard Webhooks, Stripe, GitHub, Slack. Erlang and JavaScript."
+version = "0.2.0"
+description = "Verify and sign webhooks: Standard Webhooks (HMAC and Ed25519), Stripe, GitHub, Slack, Shopify. Erlang and JavaScript."
 licences = ["MIT"]
 repository = { type = "github", user = "eduardperreca", repo = "hookseal" }
 

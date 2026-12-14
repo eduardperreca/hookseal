@@ -28,10 +28,12 @@ gleam add hookseal
 | `hookseal/stripe` | `Stripe-Signature` | 5 min |
 | `hookseal/github` | `X-Hub-Signature-256` | none (GitHub sends no timestamp) |
 | `hookseal/slack` | `X-Slack-Signature`, `X-Slack-Request-Timestamp` | 5 min |
+| `hookseal/shopify` | `X-Shopify-Hmac-Sha256` | none (Shopify sends no timestamp) |
+| `hookseal/standard/asymmetric` | same as `standard`, `v2a` Ed25519 signatures | 5 min |
 
 [Standard Webhooks](https://www.standardwebhooks.com) covers Svix and the services built on it (Resend, Clerk, and others), and any sender that follows the spec.
 
-Every module has the same `verify(secret, headers, body)`. It takes the headers as a `List(#(String, String))`, which is what `gleam_http` and `wisp` give you, and the raw body as a `BitArray`. On success it returns the body, ready to decode. Signatures are compared in constant time.
+Every module has the same `verify(secret, headers, body)`, except `asymmetric.verify`, which takes a list of public keys and the endpoint id instead of a secret. It takes the headers as a `List(#(String, String))`, which is what `gleam_http` and `wisp` give you, and the raw body as a `BitArray`. On success it returns the body, ready to decode. Signatures are compared in constant time.
 
 Verify the raw bytes. If you parse the JSON and encode it again, the signature will not match.
 
@@ -58,6 +60,24 @@ let secret = standard.generate_secret()
 // Per delivery. The id must stay the same across retries.
 let assert Ok(headers) = standard.headers(secret, "msg_2Lq9", body)
 ```
+
+With a shared secret, anyone who can verify can also sign. If that matters, use asymmetric signatures: one key pair per environment, and each customer gets the public key plus an endpoint id.
+
+```gleam
+import hookseal/standard/asymmetric
+
+// Once. Keep the secret key on your side.
+let #(secret_key, public_key) = asymmetric.generate_key_pair()
+
+// Per delivery. The endpoint id is not sent: the customer already has it.
+let assert Ok(headers) =
+  asymmetric.headers(secret_key, endpoint_id: "ep_7Hd2", id: "msg_2Lq9", body:)
+
+// On the customer's side.
+asymmetric.verify([public_key], endpoint_id: "ep_7Hd2", headers:, body:)
+```
+
+To rotate keys, call `asymmetric.sign` with the old and the new key, put both results in `webhook-signature` separated by a space, and have customers trust both public keys until the switch is done.
 
 ## Testing your handler
 
