@@ -22,18 +22,25 @@ gleam add hookseal
 
 ## Supported senders
 
-| Module | Headers | Replay check |
+| Sender | Module | Replay window |
 | --- | --- | --- |
-| `hookseal/standard` | `webhook-id`, `webhook-timestamp`, `webhook-signature` | 5 min |
-| `hookseal/stripe` | `Stripe-Signature` | 5 min |
-| `hookseal/github` | `X-Hub-Signature-256` | none (GitHub sends no timestamp) |
-| `hookseal/slack` | `X-Slack-Signature`, `X-Slack-Request-Timestamp` | 5 min |
-| `hookseal/shopify` | `X-Shopify-Hmac-Sha256` | none (Shopify sends no timestamp) |
-| `hookseal/standard/asymmetric` | same as `standard`, `v2a` Ed25519 signatures | 5 min |
+| [Standard Webhooks](https://www.standardwebhooks.com): Svix, Resend, Clerk, GitLab signing tokens, and any sender that follows the spec | `hookseal/standard` | 5 min |
+| Standard Webhooks with Ed25519 (`v2a`) signatures | `hookseal/standard/asymmetric` | 5 min |
+| Stripe | `hookseal/stripe` | 5 min |
+| GitHub | `hookseal/github` | none, no timestamp sent |
+| Slack | `hookseal/slack` | 5 min |
+| Shopify | `hookseal/shopify` | none, no timestamp sent |
+| Paddle Billing | `hookseal/paddle` | 5 s, as in Paddle's SDKs |
+| Discord interactions | `hookseal/discord` | none documented |
+| Linear | `hookseal/linear` | check `webhookTimestamp` in the body |
+| Calendly | `hookseal/calendly` | 3 min |
+| Zoom | `hookseal/zoom` | none documented |
+| Typeform | `hookseal/typeform` | none, no timestamp sent |
+| GitLab secret tokens | `hookseal/gitlab` | none, no timestamp sent |
 
-[Standard Webhooks](https://www.standardwebhooks.com) covers Svix and the services built on it (Resend, Clerk, and others), and any sender that follows the spec.
+`standard` reads both the `webhook-` headers of the spec and the `svix-` headers that Svix-based senders use.
 
-Every module has the same `verify(secret, headers, body)`, except `asymmetric.verify`, which takes a list of public keys and the endpoint id instead of a secret. It takes the headers as a `List(#(String, String))`, which is what `gleam_http` and `wisp` give you, and the raw body as a `BitArray`. On success it returns the body, ready to decode. Signatures are compared in constant time.
+Every module has the same `verify(secret, headers, body)`. Discord takes your application's public key instead of a secret, and `asymmetric` takes a list of public keys plus an endpoint id. Headers are a `List(#(String, String))`, which is what `gleam_http` and `wisp` give you, and the body is the raw `BitArray`. On success `verify` returns the body, ready to decode. HMAC signatures are compared in constant time.
 
 Verify the raw bytes. If you parse the JSON and encode it again, the signature will not match.
 
@@ -81,13 +88,15 @@ To rotate keys, call `asymmetric.sign` with the old and the new key, put both re
 
 ## Testing your handler
 
-Each module has a `sign` that produces the header value the sender would send, so you can test your endpoint without the real service:
+The modules for HMAC senders have a `sign` that produces the header value the sender would send, so you can test your endpoint without the real service:
 
 ```gleam
 let header = stripe.sign(secret, timestamp: 1_700_000_000, body:)
 ```
 
-`verify_at` takes the current time as an argument, so you can test the timestamp check too.
+For senders with a replay window, `verify_at` takes the current time as an argument, so you can test the timestamp check too.
+
+Zoom also needs a response to its endpoint URL validation: `zoom.validation_token(secret, plain_token)` gives the `encryptedToken`.
 
 ## Errors
 

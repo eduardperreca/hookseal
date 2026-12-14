@@ -3,14 +3,14 @@
 //// Pick the module for the sender:
 ////
 //// - `hookseal/standard`: the [Standard Webhooks](https://www.standardwebhooks.com)
-////   spec (Svix, Resend, Clerk, Supabase, ...). Also use it to sign the
+////   spec (Svix, Resend, Clerk, GitLab signing tokens, ...). Also use it to sign the
 ////   webhooks your own service sends.
 //// - `hookseal/standard/asymmetric`: the same spec with Ed25519 (`v2a`)
 ////   signatures.
-//// - `hookseal/stripe`
-//// - `hookseal/github`
-//// - `hookseal/slack`
-//// - `hookseal/shopify`
+//// - `hookseal/stripe`, `hookseal/github`, `hookseal/slack`,
+////   `hookseal/shopify`, `hookseal/paddle`, `hookseal/discord`,
+////   `hookseal/linear`, `hookseal/calendly`, `hookseal/zoom`,
+////   `hookseal/typeform`, `hookseal/gitlab`
 ////
 //// Every `verify` takes the secret, the request headers and the raw body, and
 //// returns the body when the signature is valid.
