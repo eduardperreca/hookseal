@@ -10,7 +10,8 @@
 //// - `hookseal/stripe`, `hookseal/github`, `hookseal/slack`,
 ////   `hookseal/shopify`, `hookseal/paddle`, `hookseal/discord`,
 ////   `hookseal/linear`, `hookseal/calendly`, `hookseal/zoom`,
-////   `hookseal/typeform`, `hookseal/gitlab`
+////   `hookseal/typeform`, `hookseal/gitlab`, `hookseal/twilio`,
+////   `hookseal/hubspot`, `hookseal/square`
 ////
 //// Every `verify` takes the secret, the request headers and the raw body, and
 //// returns the body when the signature is valid.

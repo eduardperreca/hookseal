@@ -20,6 +20,12 @@ pub fn handle(req: Request(BitArray)) {
 gleam add hookseal
 ```
 
+Until the package is on Hex, add it from git in `gleam.toml`:
+
+```toml
+hookseal = { git = "https://github.com/eduardperreca/hookseal", ref = "v0.4.0" }
+```
+
 ## Supported senders
 
 | Sender | Module | Replay window |
@@ -37,14 +43,23 @@ gleam add hookseal
 | Zoom | `hookseal/zoom` | none documented |
 | Typeform | `hookseal/typeform` | none, no timestamp sent |
 | GitLab secret tokens | `hookseal/gitlab` | none, no timestamp sent |
+| Twilio | `hookseal/twilio` | none, no timestamp sent |
+| HubSpot (signature v3) | `hookseal/hubspot` | 5 min |
+| Square | `hookseal/square` | none, no timestamp sent |
 
 `standard` reads both the `webhook-` headers of the spec and the `svix-` headers that Svix-based senders use.
 
-Every module has the same `verify(secret, headers, body)`. Discord takes your application's public key instead of a secret, and `asymmetric` takes a list of public keys plus an endpoint id. Headers are a `List(#(String, String))`, which is what `gleam_http` and `wisp` give you, and the body is the raw `BitArray`. On success `verify` returns the body, ready to decode. HMAC signatures are compared in constant time.
+Every module has the same `verify(secret, headers, body)`, with a few differences where the sender signs more than the body: Twilio and Square also take the URL they called, HubSpot takes the method and URL, Discord takes your application's public key instead of a secret, and `asymmetric` takes a list of public keys plus an endpoint id. Headers are a `List(#(String, String))`, which is what `gleam_http` and `wisp` give you, and the body is the raw `BitArray`. On success `verify` returns the body, ready to decode. HMAC signatures are compared in constant time.
 
 Verify the raw bytes. If you parse the JSON and encode it again, the signature will not match.
 
+## Tested against the senders' own code
+
+Where a sender publishes an SDK, the tests use requests signed by it: `standardwebhooks`, `svix`, `stripe`, `slack_sdk`, `PyNaCl` (Discord), `twilio` and `hubspot-api-client`. [`scripts/sdk_vectors.py`](scripts/sdk_vectors.py) regenerates them. The other way round was checked too: signatures made by hookseal (Standard Webhooks HMAC and `v2a`, Stripe, Slack, Twilio, HubSpot, Square) are accepted by those SDKs. Senders without an SDK are tested against the examples in their docs, or values computed from them.
+
 ## With wisp
+
+A complete server is in [`examples/wisp_receiver`](examples/wisp_receiver).
 
 ```gleam
 use body <- wisp.require_bit_array_body(req)
