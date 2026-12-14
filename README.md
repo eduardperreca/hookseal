@@ -23,7 +23,7 @@ gleam add hookseal
 Until the package is on Hex, add it from git in `gleam.toml`:
 
 ```toml
-hookseal = { git = "https://github.com/eduardperreca/hookseal", ref = "v0.5.0" }
+hookseal = { git = "https://github.com/eduardperreca/hookseal", ref = "v0.5.1" }
 ```
 
 ## Supported senders

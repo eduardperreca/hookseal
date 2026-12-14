@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Internal cleanup: stdlib helpers instead of hand-written ones, less duplicated code. No behavior change.
+
 ## 0.5.0
 
 - Standard Webhooks endpoint verification: `challenge_response`, `verify_challenge_response` and `generate_challenge` in `standard` and `asymmetric`, tested against the examples in the spec.
