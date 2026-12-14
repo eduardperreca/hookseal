@@ -106,3 +106,56 @@ fn decode_secret(secret: String) -> Result(BitArray, Error) {
   }
   bit_array.base64_decode(raw) |> result.replace_error(hookseal.InvalidSecret)
 }
+
+// Endpoint verification
+// https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/extensions/endpoint-verification.md
+
+/// The `webhook-challenge-response` value for a `webhook-challenge` request,
+/// such as `v1,2WoO4Z1kjgoudcvk4PX/8LDD6FNJDEUHMtYqZpNx/FA=`.
+///
+/// A request with a `webhook-challenge` header is not a delivery: respond
+/// 204 with this header and do not process the body. Answer even if the
+/// request fails verification.
+///
+/// ```gleam
+/// case list.key_find(req.headers, "webhook-challenge") {
+///   Ok(challenge) -> {
+///     let assert Ok(value) = standard.challenge_response(secret, challenge)
+///     wisp.response(204) |> wisp.set_header("webhook-challenge-response", value)
+///   }
+///   Error(_) -> handle_webhook(req)
+/// }
+/// ```
+pub fn challenge_response(
+  secret secret: String,
+  challenge challenge: String,
+) -> Result(String, Error) {
+  use key <- result.try(decode_secret(secret))
+  Ok("v1," <> wev(key, challenge))
+}
+
+/// For senders: check an endpoint's `webhook-challenge-response` header
+/// against the challenge you sent. With several active secrets, call it once
+/// for each.
+pub fn verify_challenge_response(
+  secret secret: String,
+  challenge challenge: String,
+  response response: String,
+) -> Result(Nil, Error) {
+  use expected <- result.try(challenge_response(secret, challenge))
+  hookseal.any_match(expected, [response], <<>>) |> result.replace(Nil)
+}
+
+/// For senders: a new challenge for the `webhook-challenge` header (32 random
+/// bytes, base64). Use a new one for every request.
+pub fn generate_challenge() -> String {
+  bit_array.base64_encode(crypto.strong_random_bytes(32), True)
+}
+
+/// `base64(HMAC(HMAC(endpoint_key, "wev-v1"), challenge))`.
+@internal
+pub fn wev(endpoint_key: BitArray, challenge: String) -> String {
+  let verification_key = hookseal.hmac(endpoint_key, <<"wev-v1":utf8>>)
+  hookseal.hmac(verification_key, <<challenge:utf8>>)
+  |> bit_array.base64_encode(True)
+}

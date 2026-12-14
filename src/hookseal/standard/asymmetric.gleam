@@ -127,3 +127,32 @@ fn decode(key: String, prefix: String) -> Result(BitArray, Error) {
     _ -> Error(hookseal.InvalidSecret)
   }
 }
+
+/// The `webhook-challenge-response` value for a `webhook-challenge` request,
+/// computed from the public key and endpoint id you were given. See
+/// `standard.challenge_response`.
+pub fn challenge_response(
+  public_key public_key: String,
+  endpoint_id endpoint_id: String,
+  challenge challenge: String,
+) -> Result(String, Error) {
+  use key <- result.try(decode(public_key, "whpk_"))
+  let endpoint_key = bit_array.append(key, <<".":utf8, endpoint_id:utf8>>)
+  Ok("v2a," <> standard.wev(endpoint_key, challenge))
+}
+
+/// For senders: check an endpoint's `webhook-challenge-response` header.
+/// With several active key pairs, call it once for each public key.
+pub fn verify_challenge_response(
+  public_key public_key: String,
+  endpoint_id endpoint_id: String,
+  challenge challenge: String,
+  response response: String,
+) -> Result(Nil, Error) {
+  use expected <- result.try(challenge_response(
+    public_key,
+    endpoint_id,
+    challenge,
+  ))
+  hookseal.any_match(expected, [response], <<>>) |> result.replace(Nil)
+}
