@@ -30,16 +30,25 @@ pub fn verify_at(
   body body: BitArray,
   now now: Int,
 ) -> Result(BitArray, Error) {
+  use #(id, ts, sigs) <- result.try(parse(headers, now))
+  use expected <- result.try(sign(secret, id, ts, body))
+  // Other versions (such as `v2a`, asymmetric) are skipped, not rejected.
+  list.filter(sigs, string.starts_with(_, "v1,"))
+  |> hookseal.any_match(expected, _, body)
+}
+
+/// Read the three headers and check the timestamp. Returns the id, the
+/// timestamp and the space-separated `version,signature` entries.
+@internal
+pub fn parse(
+  headers: List(#(String, String)),
+  now: Int,
+) -> Result(#(String, Int, List(String)), Error) {
   use id <- result.try(hookseal.header(headers, "webhook-id"))
   use ts <- result.try(hookseal.header(headers, "webhook-timestamp"))
   use sigs <- result.try(hookseal.header(headers, "webhook-signature"))
   use ts <- result.try(hookseal.timestamp(ts, "webhook-timestamp", now))
-  use expected <- result.try(sign(secret, id, ts, body))
-  // The header holds space-separated `version,signature` pairs. Other
-  // versions (such as `v1a`, asymmetric) are skipped, not rejected.
-  string.split(sigs, " ")
-  |> list.filter(string.starts_with(_, "v1,"))
-  |> hookseal.any_match(expected, _, body)
+  Ok(#(id, ts, string.split(sigs, " ")))
 }
 
 /// Sign a message. Returns the value for the `webhook-signature` header,
