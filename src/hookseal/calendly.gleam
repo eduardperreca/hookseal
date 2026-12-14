@@ -5,7 +5,6 @@
 //// subscription has a signing key. Timestamps older than 3 minutes are
 //// rejected, as in Calendly's examples.
 
-import gleam/int
 import hookseal.{type Error}
 import hookseal/stripe
 
@@ -34,8 +33,6 @@ pub fn sign(
   timestamp timestamp: Int,
   body body: BitArray,
 ) -> String {
-  "t="
-  <> int.to_string(timestamp)
-  <> ",v1="
-  <> stripe.signature(secret, timestamp, body)
+  // Same header format as Stripe's.
+  stripe.sign(secret, timestamp, body)
 }

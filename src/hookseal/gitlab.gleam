@@ -5,7 +5,6 @@
 //// GitLab now recommends signing tokens instead, which follow Standard
 //// Webhooks: verify those with `hookseal/standard`.
 
-import gleam/crypto
 import gleam/result
 import hookseal.{type Error}
 
@@ -16,8 +15,5 @@ pub fn verify(
   body body: BitArray,
 ) -> Result(BitArray, Error) {
   use value <- result.try(hookseal.header(headers, "x-gitlab-token"))
-  case crypto.secure_compare(<<token:utf8>>, <<value:utf8>>) {
-    True -> Ok(body)
-    False -> Error(hookseal.NoMatchingSignature)
-  }
+  hookseal.any_match(token, [value], body)
 }

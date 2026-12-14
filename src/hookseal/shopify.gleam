@@ -7,15 +7,13 @@ import gleam/bit_array
 import gleam/result
 import hookseal.{type Error}
 
-const name = "x-shopify-hmac-sha256"
-
 /// Verify a request. Returns the body.
 pub fn verify(
   secret secret: String,
   headers headers: List(#(String, String)),
   body body: BitArray,
 ) -> Result(BitArray, Error) {
-  use value <- result.try(hookseal.header(headers, name))
+  use value <- result.try(hookseal.header(headers, "x-shopify-hmac-sha256"))
   hookseal.any_match(sign(secret, body), [value], body)
 }
 

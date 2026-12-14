@@ -48,7 +48,7 @@ pub fn t_v1(
   use ts <- result.try(hookseal.timestamp(ts, name, now, tolerance))
   hookseal.any_match(
     signature(secret, ts, body),
-    hookseal.values(pairs, "v1"),
+    list.key_filter(pairs, "v1"),
     body,
   )
 }
@@ -65,8 +65,7 @@ pub fn sign(
   <> signature(secret, timestamp, body)
 }
 
-@internal
-pub fn signature(secret: String, timestamp: Int, body: BitArray) -> String {
+fn signature(secret: String, timestamp: Int, body: BitArray) -> String {
   let data = bit_array.append(<<int.to_string(timestamp):utf8, ".":utf8>>, body)
   hookseal.hex(hookseal.hmac(<<secret:utf8>>, data))
 }

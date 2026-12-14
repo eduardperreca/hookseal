@@ -39,7 +39,7 @@ pub fn verify_at(
   // Several h1 entries are sent while a secret is being rotated.
   hookseal.any_match(
     signature(secret, ts, body),
-    hookseal.values(pairs, "h1"),
+    list.key_filter(pairs, "h1"),
     body,
   )
 }

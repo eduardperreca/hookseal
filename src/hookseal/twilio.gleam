@@ -71,7 +71,7 @@ fn signature(
     list.map(params, fn(p) { p.0 }) |> list.unique |> list.sort(string.compare)
   let data =
     list.fold(names, url, fn(acc, name) {
-      hookseal.values(params, name)
+      list.key_filter(params, name)
       |> list.unique
       |> list.sort(string.compare)
       |> list.fold(acc, fn(acc, value) { acc <> name <> value })
@@ -86,15 +86,14 @@ fn algorithm(
   let name = "x-twilio-webhooks-signature-settings"
   let algorithm =
     hookseal.header(headers, name)
-    |> result.map(hookseal.pairs(_, ","))
-    |> result.try(fn(pairs) {
-      list.key_find(pairs, "algorithm")
-      |> result.replace_error(hookseal.MissingHeader(name))
-    })
-  case result.map(algorithm, string.uppercase) {
-    Error(_) | Ok("HMAC_SHA1") -> Ok(crypto.Sha1)
-    Ok("HMAC_SHA256") -> Ok(crypto.Sha256)
-    Ok(_) -> Error(hookseal.MalformedHeader(name))
+    |> result.unwrap("")
+    |> hookseal.pairs(",")
+    |> list.key_find("algorithm")
+    |> result.unwrap("HMAC_SHA1")
+  case string.uppercase(algorithm) {
+    "HMAC_SHA1" -> Ok(crypto.Sha1)
+    "HMAC_SHA256" -> Ok(crypto.Sha256)
+    _ -> Error(hookseal.MalformedHeader(name))
   }
 }
 

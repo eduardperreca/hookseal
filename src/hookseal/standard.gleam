@@ -86,11 +86,20 @@ pub fn headers(
 ) -> Result(List(#(String, String)), Error) {
   let now = hookseal.now()
   use sig <- result.try(sign(secret, id, now, body))
-  Ok([
+  Ok(delivery_headers(id, now, sig))
+}
+
+@internal
+pub fn delivery_headers(
+  id: String,
+  now: Int,
+  sig: String,
+) -> List(#(String, String)) {
+  [
     #("webhook-id", id),
     #("webhook-timestamp", int.to_string(now)),
     #("webhook-signature", sig),
-  ])
+  ]
 }
 
 /// A new random secret (24 bytes), such as `whsec_C2FVsBQIhrscChlQIMV+b5sSYspob7oD`.

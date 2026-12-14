@@ -1,25 +1,14 @@
 //// Verify and sign webhooks.
 ////
-//// Pick the module for the sender:
-////
-//// - `hookseal/standard`: the [Standard Webhooks](https://www.standardwebhooks.com)
-////   spec (Svix, Resend, Clerk, GitLab signing tokens, ...). Also use it to sign the
-////   webhooks your own service sends.
-//// - `hookseal/standard/asymmetric`: the same spec with Ed25519 (`v2a`)
-////   signatures.
-//// - `hookseal/stripe`, `hookseal/github`, `hookseal/slack`,
-////   `hookseal/shopify`, `hookseal/paddle`, `hookseal/discord`,
-////   `hookseal/linear`, `hookseal/calendly`, `hookseal/zoom`,
-////   `hookseal/typeform`, `hookseal/gitlab`, `hookseal/twilio`,
-////   `hookseal/hubspot`, `hookseal/square`
-////
-//// Every `verify` takes the secret, the request headers and the raw body, and
-//// returns the body when the signature is valid.
+//// One module per sender. Every `verify` takes the secret, the request
+//// headers and the raw body, and returns the body when the signature is
+//// valid. To sign your own webhooks, use `hookseal/standard`.
 
 import gleam/bit_array
 import gleam/crypto
 import gleam/int
 import gleam/list
+import gleam/result
 import gleam/string
 import gleam/time/timestamp
 
@@ -48,7 +37,7 @@ pub fn header(
       False -> Error(Nil)
     }
   })
-  |> map_error(MissingHeader(name))
+  |> result.replace_error(MissingHeader(name))
 }
 
 /// Parse a Unix-seconds header and check it is within `tolerance` seconds of
@@ -72,9 +61,9 @@ pub fn timestamp(
 
 @internal
 pub fn now() -> Int {
-  timestamp.system_time()
-  |> timestamp.to_unix_seconds_and_nanoseconds
-  |> fn(t) { t.0 }
+  let #(seconds, _) =
+    timestamp.to_unix_seconds_and_nanoseconds(timestamp.system_time())
+  seconds
 }
 
 @internal
@@ -110,17 +99,6 @@ pub fn pairs(value: String, separator: String) -> List(#(String, String)) {
   |> list.filter_map(fn(p) { string.split_once(string.trim(p), "=") })
 }
 
-/// Every value for `key` in `pairs`.
-@internal
-pub fn values(pairs: List(#(String, String)), key: String) -> List(String) {
-  list.filter_map(pairs, fn(p) {
-    case p.0 == key {
-      True -> Ok(p.1)
-      False -> Error(Nil)
-    }
-  })
-}
-
 @external(erlang, "hookseal_ffi", "ed25519_sign")
 @external(javascript, "./hookseal_ffi.mjs", "ed25519_sign")
 @internal
@@ -139,10 +117,3 @@ pub fn ed25519_verify(
 @external(javascript, "./hookseal_ffi.mjs", "ed25519_public_key")
 @internal
 pub fn ed25519_public_key(seed: BitArray) -> BitArray
-
-fn map_error(result: Result(a, Nil), error: Error) -> Result(a, Error) {
-  case result {
-    Ok(a) -> Ok(a)
-    Error(_) -> Error(error)
-  }
-}

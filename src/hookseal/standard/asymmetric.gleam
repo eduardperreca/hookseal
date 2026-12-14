@@ -81,29 +81,24 @@ pub fn headers(
 ) -> Result(List(#(String, String)), Error) {
   let now = hookseal.now()
   use sig <- result.try(sign(secret_key, endpoint_id, id, now, body))
-  Ok([
-    #("webhook-id", id),
-    #("webhook-timestamp", int.to_string(now)),
-    #("webhook-signature", sig),
-  ])
+  Ok(standard.delivery_headers(id, now, sig))
 }
 
 /// A new key pair: `#(secret_key, public_key)`, as `whsk_...` and `whpk_...`.
 /// Keep the secret key on the sending side; give receivers the public key.
 pub fn generate_key_pair() -> #(String, String) {
   let seed = crypto.strong_random_bytes(32)
-  #(
-    "whsk_" <> bit_array.base64_encode(seed, True),
-    "whpk_" <> bit_array.base64_encode(hookseal.ed25519_public_key(seed), True),
-  )
+  #("whsk_" <> bit_array.base64_encode(seed, True), encode_public(seed))
+}
+
+fn encode_public(seed: BitArray) -> String {
+  "whpk_" <> bit_array.base64_encode(hookseal.ed25519_public_key(seed), True)
 }
 
 /// The public key for a secret key.
 pub fn public_key(secret_key secret_key: String) -> Result(String, Error) {
   use seed <- result.try(decode(secret_key, "whsk_"))
-  Ok(
-    "whpk_" <> bit_array.base64_encode(hookseal.ed25519_public_key(seed), True),
-  )
+  Ok(encode_public(seed))
 }
 
 fn digest(
