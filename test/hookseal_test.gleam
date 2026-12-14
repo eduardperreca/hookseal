@@ -4,13 +4,16 @@ import hookseal/calendly
 import hookseal/discord
 import hookseal/github
 import hookseal/gitlab
+import hookseal/hubspot
 import hookseal/linear
 import hookseal/paddle
 import hookseal/shopify
 import hookseal/slack
+import hookseal/square
 import hookseal/standard
 import hookseal/standard/asymmetric
 import hookseal/stripe
+import hookseal/twilio
 import hookseal/typeform
 import hookseal/zoom
 
@@ -295,4 +298,64 @@ pub fn zoom_test() {
   assert zoom.verify("zoom_secret", headers, body) == Ok(body)
   assert zoom.validation_token("zoom_secret", "qgg8vlvZRS6UYooatFL8Aw")
     == "46a324cfb7c2ec760e4cd561586a53aadb6fc7561eb8d626d6ee1b71d808b3c0"
+}
+
+// Accepted by squareup 47's verify_signature.
+pub fn square_test() {
+  let body = <<"{\"id\":\"evt_1\",\"note\":\"café\"}":utf8>>
+  let sig = "ARArhDhG+3TDQHIJ/jf8PiDZziUWMFmYs5GTMIm9bPQ="
+  let url = "https://example.com/square"
+  assert square.sign("sq_key", url, body) == sig
+  let headers = [#("x-square-hmacsha256-signature", sig)]
+  assert square.verify("sq_key", url, headers, body) == Ok(body)
+  assert square.verify("sq_key", url <> "/", headers, body)
+    == Error(hookseal.NoMatchingSignature)
+}
+
+pub fn hubspot_test() {
+  let body = <<"[]":utf8>>
+  // HubSpot decodes %3A, %2F, ... before signing, but not other escapes.
+  assert hubspot.sign("s", "POST", "https://x.com/a%3Ab%2c", 1, body)
+    == hubspot.sign("s", "POST", "https://x.com/a:b,", 1, body)
+  assert hubspot.sign("s", "POST", "https://x.com/a%20b", 1, body)
+    != hubspot.sign("s", "POST", "https://x.com/a b", 1, body)
+  let ms = 1_700_000_000_000
+  let headers = [
+    #(
+      "x-hubspot-signature-v3",
+      hubspot.sign("s", "POST", "https://x.com/h", ms, body),
+    ),
+    #("x-hubspot-request-timestamp", "1700000000000"),
+  ]
+  assert hubspot.verify_at(
+      "s",
+      "POST",
+      "https://x.com/h",
+      headers,
+      body,
+      1_700_000_299,
+    )
+    == Ok(body)
+  assert hubspot.verify_at(
+      "s",
+      "POST",
+      "https://x.com/h",
+      headers,
+      body,
+      1_700_000_301,
+    )
+    == Error(hookseal.TimestampOutOfRange)
+}
+
+pub fn twilio_body_hash_test() {
+  let url = "https://x.com/e?bodySHA256=00"
+  let headers = [#("x-twilio-signature", twilio.sign("t", url, []))]
+  assert twilio.verify("t", url, headers, <<"{}":utf8>>)
+    == Error(hookseal.NoMatchingSignature)
+  let headers = [
+    #("x-twilio-signature", "x"),
+    #("x-twilio-webhooks-signature-settings", "algorithm=MD5"),
+  ]
+  assert twilio.verify("t", "https://x.com", headers, <<>>)
+    == Error(hookseal.MalformedHeader("x-twilio-webhooks-signature-settings"))
 }
