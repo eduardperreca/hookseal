@@ -1,0 +1,13 @@
+name = "hookseal"
+version = "0.1.0"
+description = "Verify and sign webhooks: Standard Webhooks, Stripe, GitHub, Slack. Erlang and JavaScript."
+licences = ["MIT"]
+repository = { type = "github", user = "eduardperreca", repo = "hookseal" }
+
+[dependencies]
+gleam_stdlib = ">= 1.0.0 and < 2.0.0"
+gleam_crypto = ">= 1.6.0 and < 2.0.0"
+gleam_time = ">= 1.12.0 and < 2.0.0"
+
+[dev_dependencies]
+gleeunit = ">= 1.11.0 and < 2.0.0"
