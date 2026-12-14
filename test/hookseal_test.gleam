@@ -1,3 +1,4 @@
+import gleam/bit_array
 import gleeunit
 import hookseal
 import hookseal/calendly
@@ -358,4 +359,30 @@ pub fn twilio_body_hash_test() {
   ]
   assert twilio.verify("t", "https://x.com", headers, <<>>)
     == Error(hookseal.MalformedHeader("x-twilio-webhooks-signature-settings"))
+}
+
+// Examples from the Standard Webhooks endpoint verification extension.
+pub fn endpoint_verification_test() {
+  let challenge = "0njH7N3kV5eXPB+/eh+eoA2Ahvz2JgNp0iC/BLOl6yM="
+  let v1 = "v1,2WoO4Z1kjgoudcvk4PX/8LDD6FNJDEUHMtYqZpNx/FA="
+  assert standard.challenge_response(std_secret, challenge) == Ok(v1)
+  assert standard.verify_challenge_response(std_secret, challenge, v1)
+    == Ok(Nil)
+  assert standard.verify_challenge_response(
+      std_secret,
+      challenge,
+      v1 <> " " <> v1,
+    )
+    == Error(hookseal.NoMatchingSignature)
+
+  let pk = "whpk_uWKK13PfwqyOgrqT0OrWKcS2uVD7e89+oUKnkoPjx7w="
+  let ep = "ep_2fVZdC8Kx9TR4ZoCqHWt3NnLgRb"
+  let v2a = "v2a,t0RDFhzk7OtVzgvMsjuXnodSWuby2BVX+zPqw2/ksUk="
+  assert asymmetric.challenge_response(pk, ep, challenge) == Ok(v2a)
+  assert asymmetric.verify_challenge_response(pk, ep, challenge, v2a) == Ok(Nil)
+  assert asymmetric.verify_challenge_response(pk, "ep_other", challenge, v2a)
+    == Error(hookseal.NoMatchingSignature)
+
+  let assert Ok(<<_:bytes-size(32)>>) =
+    bit_array.base64_decode(standard.generate_challenge())
 }
