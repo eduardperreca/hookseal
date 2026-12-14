@@ -26,13 +26,26 @@ pub fn verify_at(
   body body: BitArray,
   now now: Int,
 ) -> Result(BitArray, Error) {
+  t_v1(name, 300, secret, headers, body, now)
+}
+
+/// The `t=...,v1=...` scheme, shared with Calendly.
+@internal
+pub fn t_v1(
+  name: String,
+  tolerance: Int,
+  secret: String,
+  headers: List(#(String, String)),
+  body: BitArray,
+  now: Int,
+) -> Result(BitArray, Error) {
   use value <- result.try(hookseal.header(headers, name))
   let pairs = hookseal.pairs(value, ",")
   use ts <- result.try(
     list.key_find(pairs, "t")
     |> result.replace_error(hookseal.MalformedHeader(name)),
   )
-  use ts <- result.try(hookseal.timestamp(ts, name, now, 300))
+  use ts <- result.try(hookseal.timestamp(ts, name, now, tolerance))
   hookseal.any_match(
     signature(secret, ts, body),
     hookseal.values(pairs, "v1"),
@@ -52,7 +65,8 @@ pub fn sign(
   <> signature(secret, timestamp, body)
 }
 
-fn signature(secret: String, timestamp: Int, body: BitArray) -> String {
+@internal
+pub fn signature(secret: String, timestamp: Int, body: BitArray) -> String {
   let data = bit_array.append(<<int.to_string(timestamp):utf8, ".":utf8>>, body)
   hookseal.hex(hookseal.hmac(<<secret:utf8>>, data))
 }
